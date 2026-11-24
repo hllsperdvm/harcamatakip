@@ -219,6 +219,31 @@ function getProcessedExpenses() {
             return blob.indexOf(qLower) >= 0;
         }
 
+
+        function expenseBaseId(item) {
+            if (!item) return '';
+            if (item._baseId) return String(item._baseId);
+            return String(item.id || '').replace(/_ins_\d+$/, '');
+        }
+        function isExpenseHiddenFromDuygu(item) {
+            return !!(item && item.hiddenFromDuygu);
+        }
+        /** Duygu: gizli harcamaları işlem geçmişinde görme. Bekir/admin görür. */
+        function isCurrentUserDuyguViewer() {
+            try {
+                const u = (typeof currentUser !== 'undefined') ? currentUser : null;
+                if (!u) return false;
+                if (u.role === 'admin' || u.name === 'Bekir') return false;
+                return u.name === 'Duygu' || u.role === 'user';
+            } catch (_) { return false; }
+        }
+        function canToggleExpenseHide() {
+            try {
+                const u = (typeof currentUser !== 'undefined') ? currentUser : null;
+                return !!(u && (u.role === 'admin' || u.name === 'Bekir'));
+            } catch (_) { return false; }
+        }
+
         function renderTable() {
             const tbody = document.getElementById('expenseTableBody');
             const cardsHost = document.getElementById('expenseCardsMobile');
@@ -256,6 +281,9 @@ function getProcessedExpenses() {
                 if (currentSearchFilter) {
                     if (!expenseMatchesTextQuery(item, currentSearchFilter)) return false;
                 }
+
+                // Sadece işlem geçmişi: Duygu gizli harcamaları görmez (rapor/toplam etkilenmez)
+                if (isCurrentUserDuyguViewer() && isExpenseHiddenFromDuygu(item)) return false;
 
                 return true;
             });
@@ -447,8 +475,16 @@ function getProcessedExpenses() {
                         '<td class="px-4 sm:px-6 py-4 sm:py-5 font-black text-right ' + (isIncome ? 'text-emerald-600' : 'text-rose-600') + '">' +
                           (isIncome ? '+' : '-') + (Number(item.displayAmount) || 0).toLocaleString('tr-TR') + ' TL</td>' +
                         '<td class="px-4 sm:px-8 py-4 sm:py-5 text-center whitespace-nowrap">' +
-                          (isIncome ? '' : ('<button type="button" onclick="editExpense(\'' + safeId + '\')" class="text-sky-600 hover:scale-110 mx-0.5">✏️</button>')) +
-                          '<button type="button" onclick="deleteExpense(\'' + safeId + '\')" class="text-rose-600 hover:scale-110 mx-0.5">🗑️</button>' +
+                          (isIncome ? '' : ('<button type="button" onclick="editExpense(\'' + safeId + '\')" class="text-sky-600 hover:scale-110 mx-0.5" title="Düzenle">✏️</button>')) +
+                          ((typeof canToggleExpenseHide === 'function' && canToggleExpenseHide() && !isIncome)
+                            ? ('<button type="button" onclick="toggleExpenseHideFromDuygu(\'' + escapeHtml(expenseBaseId(item)) + '\')" class="mx-0.5 text-sm" title="' +
+                               (isExpenseHiddenFromDuygu(item) ? 'Duyguya göster' : 'Duygudan gizle') + '">' +
+                               (isExpenseHiddenFromDuygu(item) ? '🔓' : '👁️‍🗨️') + '</button>')
+                            : '') +
+                          (isExpenseHiddenFromDuygu(item) && (typeof canToggleExpenseHide === 'function' && canToggleExpenseHide())
+                            ? '<span class="text-[9px] font-black text-amber-700 bg-amber-50 px-1 rounded ml-0.5" title="Duygu görmez">Gizli</span>'
+                            : '') +
+                          '<button type="button" onclick="deleteExpense(\'' + safeId + '\')" class="text-rose-600 hover:scale-110 mx-0.5" title="Sil">🗑️</button>' +
                         '</td>';
                     tbody.appendChild(tr);
                 }
@@ -587,6 +623,14 @@ function getProcessedExpenses() {
                           '<div class="expense-m-actions">' +
                             (canEdit
                               ? '<button type="button" class="expense-m-btn-edit" onclick="event.stopPropagation();editExpense(\'' + safeId + '\')">Düzenle</button>'
+                              : '') +
+                            ((typeof canToggleExpenseHide === 'function' && canToggleExpenseHide() && !isIncome)
+                              ? ('<button type="button" class="expense-m-btn-edit" style="background:#fef3c7;color:#92400e" onclick="event.stopPropagation();toggleExpenseHideFromDuygu(\'' +
+                                 escapeHtml(expenseBaseId(item)) + '\')">' +
+                                 (isExpenseHiddenFromDuygu(item) ? 'Göster' : 'Gizle') + '</button>')
+                              : '') +
+                            (isExpenseHiddenFromDuygu(item) && (typeof canToggleExpenseHide === 'function' && canToggleExpenseHide())
+                              ? '<span class="expense-m-chip" style="background:#fef3c7;color:#92400e">Gizli</span>'
                               : '') +
                             '<button type="button" class="expense-m-btn-del" onclick="event.stopPropagation();' + delFn + '">Sil</button>' +
                           '</div>' +

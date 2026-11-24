@@ -1998,6 +1998,38 @@
             }
         };
 
+        
+        window.toggleExpenseHideFromDuygu = async function(id) {
+            try {
+                const u = (typeof currentUser !== 'undefined') ? currentUser : null;
+                if (!u || (u.role !== 'admin' && u.name !== 'Bekir')) {
+                    alert('Bu işlem sadece Bekir tarafından yapılabilir.');
+                    return;
+                }
+                const baseId = String(id || '').replace(/_ins_\d+$/, '');
+                if (!baseId) return;
+                const exp = (expenses || []).find(function(e) { return e && String(e.id) === baseId; });
+                if (!exp) {
+                    alert('Harcama bulunamadı');
+                    return;
+                }
+                const next = !exp.hiddenFromDuygu;
+                await db.collection('expenses').doc(baseId).set({
+                    hiddenFromDuygu: next,
+                    hiddenFromDuyguAt: new Date().toISOString(),
+                    hiddenFromDuyguBy: u.name || 'Bekir'
+                }, { merge: true });
+                exp.hiddenFromDuygu = next;
+                if (typeof showToast === 'function') {
+                    showToast(next ? 'Harcama Duygu için gizlendi' : 'Harcama Duygu için görünür', 'success');
+                }
+                try { if (typeof renderTable === 'function') renderTable(); } catch (_) {}
+            } catch (err) {
+                console.error(err);
+                alert('Gizleme güncellenemedi: ' + (err && err.message ? err.message : err));
+            }
+        };
+
         window.deleteExpense = async (id) => {
             if (!confirm("Silmek istediğinize emin misiniz?")) return;
             
