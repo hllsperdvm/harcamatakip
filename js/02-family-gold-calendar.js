@@ -875,9 +875,23 @@
             };
         }
 
+        function cacheHasUpcomingGs(list) {
+            try {
+                const arr = list || [];
+                for (let i = 0; i < arr.length; i++) {
+                    const f = arr[i];
+                    if (!f || !f.isGs || !f.date) continue;
+                    const days = (typeof daysUntilYMD === 'function') ? daysUntilYMD(f.date) : null;
+                    if (days != null && days >= 0) return true;
+                }
+            } catch (_) {}
+            return false;
+        }
+
         async function loadSuperLigFixtures(force) {
             const CACHE_MS = 6 * 60 * 60 * 1000;
-            if (!force && superLigFixturesCache.length && (Date.now() - superLigLastFetch) < CACHE_MS) {
+            if (!force && superLigFixturesCache.length && (Date.now() - superLigLastFetch) < CACHE_MS
+                && cacheHasUpcomingGs(superLigFixturesCache)) {
                 return superLigFixturesCache;
             }
             if (!force) {
@@ -885,7 +899,10 @@
                     const raw = localStorage.getItem('yuvam_superlig_fx');
                     if (raw) {
                         const parsed = JSON.parse(raw);
-                        if (parsed && parsed.at && (Date.now() - parsed.at) < CACHE_MS && Array.isArray(parsed.list) && parsed.list.length) {
+                        // v8 öncesi veya yaklaşan maç yoksa ağı zorla
+                        if (parsed && parsed.v >= 8 && parsed.at && (Date.now() - parsed.at) < CACHE_MS
+                            && Array.isArray(parsed.list) && parsed.list.length
+                            && cacheHasUpcomingGs(parsed.list)) {
                             superLigFixturesCache = parsed.list;
                             superLigLastFetch = parsed.at;
                             if (parsed.source) superLigFixturesCache._source = parsed.source;
@@ -933,8 +950,8 @@
             // 1) TheSportsDB — anahtar yok, CORS genelde açık
             try {
                 const urls = [
-                    'https://www.thesportsdb.com/api/v1/json/3/eventsnext.php?id=133804',
-                    'https://www.thesportsdb.com/api/v1/json/3/eventslast.php?id=133804'
+                    'https://www.thesportsdb.com/api/v1/json/123/eventsnext.php?id=133804',
+                    'https://www.thesportsdb.com/api/v1/json/123/eventslast.php?id=133804'
                 ];
                 const fetchTsdb = async function(url) {
                     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1051,7 +1068,7 @@
             else if (fixtures.some(function(f) { return f.source === 'thesportsdb'; })) src = 'thesportsdb';
             else if (fixtures.some(function(f) { return f.source === 'espn'; })) src = 'espn';
             try {
-                localStorage.setItem('yuvam_superlig_fx', JSON.stringify({ v: 7, at: superLigLastFetch, list: fixtures, source: src }));
+                localStorage.setItem('yuvam_superlig_fx', JSON.stringify({ v: 8, at: superLigLastFetch, list: fixtures, source: src }));
             } catch (_) {}
             superLigFixturesCache._source = src;
             return fixtures;

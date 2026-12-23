@@ -164,7 +164,7 @@
                 const raw = localStorage.getItem('yuvam_superlig_fx');
                 if (!raw) return;
                 const parsed = JSON.parse(raw);
-                if (parsed && Array.isArray(parsed.list) && parsed.list.length) {
+                if (parsed && Array.isArray(parsed.list) && parsed.list.length && (parsed.v == null || parsed.v >= 8)) {
                     superLigFixturesCache = parsed.list;
                     superLigFixturesCache._source = parsed.source || 'cache';
                     superLigLastFetch = parsed.at || Date.now();
@@ -1495,8 +1495,20 @@
         window._gsHomeLoading = false;
         window.ensureGsFixturesForHome = async function() {
             if (window._gsHomeLoading) return;
-            // Bellekte veri varsa sadece arka plan yenilemesi düşün
-            if (superLigFixturesCache && superLigFixturesCache.length) {
+            function hasUpcoming() {
+                try {
+                    const arr = superLigFixturesCache || [];
+                    for (let i = 0; i < arr.length; i++) {
+                        const f = arr[i];
+                        if (!f || !f.isGs || !f.date) continue;
+                        const days = (typeof daysUntilYMD === 'function') ? daysUntilYMD(f.date) : null;
+                        if (days != null && days >= 0) return true;
+                    }
+                } catch (_) {}
+                return false;
+            }
+            // Bellekte yaklaşan maç varsa arka plan yenile
+            if (superLigFixturesCache && superLigFixturesCache.length && hasUpcoming()) {
                 if (window._gsHomeTriedAt && (Date.now() - window._gsHomeTriedAt) < 300000) return;
                 window._gsHomeTriedAt = Date.now();
                 if (typeof refreshSuperLigFixtures === 'function') {
@@ -1504,7 +1516,7 @@
                 }
                 return;
             }
-            // localStorage (her sürüm) — anında
+            // localStorage — anında göster; yaklaşan yoksa ağı zorla
             try {
                 const raw = localStorage.getItem('yuvam_superlig_fx');
                 if (raw) {
@@ -1517,20 +1529,23 @@
                             if (typeof refreshAppNotifications === 'function') refreshAppNotifications();
                             if (typeof renderHomeTab === 'function') renderHomeTab();
                         } catch (_) {}
-                        window._gsHomeTriedAt = Date.now();
-                        if (typeof refreshSuperLigFixtures === 'function') {
-                            setTimeout(function() { try { refreshSuperLigFixtures(false); } catch (_) {} }, 100);
+                        if (hasUpcoming()) {
+                            window._gsHomeTriedAt = Date.now();
+                            if (typeof refreshSuperLigFixtures === 'function') {
+                                setTimeout(function() { try { refreshSuperLigFixtures(false); } catch (_) {} }, 100);
+                            }
+                            return;
                         }
-                        return;
+                        // yaklaşan maç yok → aşağıda force fetch
                     }
                 }
             } catch (_) {}
-            if (window._gsHomeTriedAt && (Date.now() - window._gsHomeTriedAt) < 60000) return;
+            if (window._gsHomeTriedAt && (Date.now() - window._gsHomeTriedAt) < 60000 && hasUpcoming()) return;
             window._gsHomeLoading = true;
             window._gsHomeTriedAt = Date.now();
             try {
                 if (typeof refreshSuperLigFixtures === 'function') {
-                    await refreshSuperLigFixtures(false);
+                    await refreshSuperLigFixtures(true);
                 }
             } catch (e) {
                 console.warn('GS fikstür (anasayfa)', e);
