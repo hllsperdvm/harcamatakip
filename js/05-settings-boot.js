@@ -2400,17 +2400,32 @@
             }
         };
 
-        window.downloadPeriodExcel = function() {
+                function collectAvailablePeriodKeys() {
+            const set = {};
             try {
-                const period = (typeof getCurrentPeriod === 'function') ? getCurrentPeriod() : '';
-                if (!period) {
-                    if (typeof showToast === 'function') showToast('Aktif dönem hesaplanamadı', 'error');
-                    else alert('Aktif dönem hesaplanamadı');
-                    return;
-                }
+                const cur = (typeof getCurrentPeriod === 'function') ? getCurrentPeriod() : '';
+                if (cur) set[cur] = true;
+            } catch (_) {}
+            try {
+                const prev = (typeof getPreviousPeriodKeys === 'function') ? getPreviousPeriodKeys(18) : [];
+                (prev || []).forEach(function(pk) { if (pk) set[pk] = true; });
+            } catch (_) {}
+            try {
+                const list = (typeof getProcessedExpenses === 'function') ? getProcessedExpenses() : (expenses || []);
+                (list || []).forEach(function(e) {
+                    if (!e) return;
+                    const pk = e.effectiveMonth || ((typeof getPeriodKeyForDateStr === 'function') ? getPeriodKeyForDateStr(e.date) : '');
+                    if (pk) set[pk] = true;
+                });
+            } catch (_) {}
+            return Object.keys(set).sort().reverse();
+        }
+
+        window.downloadPeriodExcelForKey = function(period) {
+            try {
+                if (!period) return;
                 let processed = (typeof getProcessedExpenses === 'function') ? getProcessedExpenses() : [];
                 if (!processed || !processed.length) {
-                    // yedek yol: ham expenses + period key
                     const raw = (typeof expenses !== 'undefined' && expenses) ? expenses : [];
                     processed = raw.map(function(item) {
                         const pk = (typeof getPeriodKeyForDateStr === 'function')
@@ -2422,29 +2437,70 @@
                         });
                     });
                 }
-                // Sadece bu dönem (tarih aralığı filtresi YOK — yoksa buton boş döner)
                 let periodItems = processed.filter(function(e) {
                     if (!e) return false;
                     const em = e.effectiveMonth || (typeof getPeriodKeyForDateStr === 'function' ? getPeriodKeyForDateStr(e.date) : '');
                     return em === period;
                 });
-                // Alışveriş türü / e-ticaret / kişi vb. filtreler uygulanır; tarih aralığı atlanır
                 periodItems = applyHistoryFiltersToList(periodItems, { skipDates: true });
                 if (!periodItems.length) {
-                    if (typeof showToast === 'function') showToast('Bu dönemde kayıt yok (veya filtreler hepsini eledi). Filtreleri Temizle deyip tekrar deneyin.', 'error');
+                    if (typeof showToast === 'function') showToast('Bu dönemde kayıt yok (veya filtreler hepsini eledi).', 'error');
                     else alert('Bu dönemde kayıt yok');
                     return;
                 }
                 const rows = buildExpenseCsvRows(periodItems);
                 const lab = (typeof formatPeriodLabel === 'function') ? formatPeriodLabel(period) : period;
                 const safe = String(period).replace(/[^\w\-]+/g, '_');
-                downloadCsvRows(rows, 'yuvam-donem-' + safe, 'Bu dönem indirildi · ' + (lab || period) + ' · ' + (rows.length - 1) + ' satır');
+                downloadCsvRows(rows, 'yuvam-donem-' + safe, 'Dönem indirildi · ' + (lab || period) + ' · ' + (rows.length - 1) + ' satır');
             } catch (err) {
-                console.error('downloadPeriodExcel', err);
+                console.error('downloadPeriodExcelForKey', err);
                 if (typeof showToast === 'function') showToast('Dönem yedeği indirilemedi: ' + (err.message || err), 'error');
                 else alert('Dönem yedeği indirilemedi: ' + (err.message || err));
             }
         };
+
+        window.closePeriodPickModal = function() {
+            const m = document.getElementById('periodPickModal');
+            if (m) m.remove();
+        };
+
+        window.downloadPeriodExcel = function() {
+            try {
+                const keys = collectAvailablePeriodKeys();
+                if (!keys.length) {
+                    if (typeof showToast === 'function') showToast('İndirilecek dönem bulunamadı', 'error');
+                    return;
+                }
+                const cur = (typeof getCurrentPeriod === 'function') ? getCurrentPeriod() : '';
+                window.closePeriodPickModal();
+                const modal = document.createElement('div');
+                modal.id = 'periodPickModal';
+                modal.className = 'fixed inset-0 z-[95] flex items-center justify-center bg-black/40 p-4';
+                modal.onclick = function(ev) { if (ev.target === modal) closePeriodPickModal(); };
+                let listHtml = keys.map(function(pk) {
+                    const lab = (typeof formatPeriodLabel === 'function') ? formatPeriodLabel(pk) : pk;
+                    const isCur = pk === cur;
+                    return '<button type="button" onclick="closePeriodPickModal();downloadPeriodExcelForKey(\'' + pk + '\')" class="w-full text-left px-4 py-3 rounded-2xl border ' +
+                        (isCur ? 'border-indigo-300 bg-indigo-50' : 'border-slate-100 bg-white hover:bg-slate-50') +
+                        ' transition">' +
+                        '<p class="text-sm font-black text-slate-800">' + lab + (isCur ? ' <span class="text-[10px] font-bold text-indigo-600">· güncel</span>' : '') + '</p>' +
+                        '<p class="text-[10px] text-slate-400 font-semibold mt-0.5">' + pk + '</p></button>';
+                }).join('');
+                modal.innerHTML =
+                    '<div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col max-h-[80vh]" onclick="event.stopPropagation()">' +
+                    '<div class="p-4 border-b border-slate-100 flex items-center justify-between gap-2">' +
+                    '<h3 class="text-lg font-black text-slate-900">Dönem seç</h3>' +
+                    '<button type="button" onclick="closePeriodPickModal()" class="text-slate-400 font-bold text-xl px-2">×</button>' +
+                    '</div>' +
+                    '<div class="p-3 space-y-2 overflow-y-auto flex-1">' + listHtml + '</div>' +
+                    '</div>';
+                document.body.appendChild(modal);
+            } catch (err) {
+                console.error('downloadPeriodExcel', err);
+                if (typeof showToast === 'function') showToast('Dönem seçilemedi: ' + (err.message || err), 'error');
+            }
+        };
+
 
 
 

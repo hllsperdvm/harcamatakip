@@ -32,9 +32,10 @@ function getProcessedExpenses() {
                 const isRec = !!item.isRecurring;
                 const originalDate = item.date;
                 const totalAmt = Number(item.amount) || 0;
-                const perAmount = isRec
+                const rawPer = isRec
                     ? (item.amountPerInstallment != null ? Number(item.amountPerInstallment) : totalAmt)
                     : (item.amountPerInstallment != null ? Number(item.amountPerInstallment) : (totalAmt / Math.max(1, count)));
+                const perAmount = Math.round((Number(rawPer) || 0) * 100) / 100;
 
                 if (count <= 1 && !isRec) {
                     const periodKey = (typeof getPeriodKeyForDateStr === 'function')
@@ -473,7 +474,7 @@ function getProcessedExpenses() {
                         '<td class="px-4 sm:px-6 py-4 sm:py-5 text-slate-600">' + escapeHtml(item.description || '-') +
                           (item.installmentLabel && item.installmentLabel !== 'Peşin' ? ' <span class="text-[10px] text-slate-400">(' + escapeHtml(item.installmentLabel) + ')</span>' : '') + '</td>' +
                         '<td class="px-4 sm:px-6 py-4 sm:py-5 font-black text-right ' + (isIncome ? 'text-emerald-600' : 'text-rose-600') + '">' +
-                          (isIncome ? '+' : '-') + (Number(item.displayAmount) || 0).toLocaleString('tr-TR') + ' TL</td>' +
+                          (isIncome ? '+' : '-') + ((typeof formatTlAmount === 'function') ? formatTlAmount(item.displayAmount) : (Number(item.displayAmount) || 0).toLocaleString('tr-TR')) + ' TL</td>' +
                         '<td class="px-4 sm:px-8 py-4 sm:py-5 text-center whitespace-nowrap">' +
                           (isIncome ? '' : ('<button type="button" onclick="editExpense(\'' + safeId + '\')" class="text-sky-600 hover:scale-110 mx-0.5" title="Düzenle">✏️</button>')) +
                           ((typeof canToggleExpenseHide === 'function' && canToggleExpenseHide() && !isIncome)
@@ -584,7 +585,7 @@ function getProcessedExpenses() {
                         : isFutureDateStr(item.date));
                     const safeId = escapeHtml(String(item.id || ''));
                     const desc = escapeHtml(item.description || item.category || 'Harcama');
-                    const amt = (isIncome ? '+' : '-') + (Number(item.displayAmount) || 0).toLocaleString('tr-TR') + ' TL';
+                    const amt = (isIncome ? '+' : '-') + ((typeof formatTlAmount === 'function') ? formatTlAmount(item.displayAmount) : (Number(item.displayAmount) || 0).toLocaleString('tr-TR')) + ' TL';
                     const personCls = item.person === 'Bekir' ? 'person-bekir' : (item.person === 'Duygu' ? 'person-duygu' : '');
                     const catLine = escapeHtml(item.category || '-')
                         + (item.billSubtype ? ' · ' + escapeHtml(item.billSubtype) : '')
@@ -871,7 +872,7 @@ function getProcessedExpenses() {
                             '<p class="text-[11px] text-slate-400 font-semibold mt-0.5">' + escapeHtml(e.date || '') + ' · ' +
                             escapeHtml(e.person || '') + ' · ' + escapeHtml(e.installmentLabel || '') + '</p>' +
                             '</div>' +
-                            '<p class="text-sm font-black text-rose-600 whitespace-nowrap">' + (e.displayAmount || 0).toLocaleString('tr-TR') + ' TL</p>' +
+                            '<p class="text-sm font-black text-rose-600 whitespace-nowrap">' + ((typeof formatTlAmount === 'function') ? formatTlAmount(e.displayAmount) : (e.displayAmount || 0).toLocaleString('tr-TR')) + ' TL</p>' +
                             '</div>';
                     });
                     html += '</div></div>';
@@ -890,7 +891,7 @@ function getProcessedExpenses() {
                             '<p class="text-[11px] text-slate-400 font-semibold mt-0.5">' + escapeHtml(e.date || '') + ' · ' +
                             escapeHtml(e.person || '') + escapeHtml(sub) + escapeHtml(ec) + ' · ' + escapeHtml(e.installmentLabel || '') + '</p>' +
                             '</div>' +
-                            '<p class="text-sm font-black text-rose-600 whitespace-nowrap">' + (e.displayAmount || 0).toLocaleString('tr-TR') + ' TL</p>' +
+                            '<p class="text-sm font-black text-rose-600 whitespace-nowrap">' + ((typeof formatTlAmount === 'function') ? formatTlAmount(e.displayAmount) : (e.displayAmount || 0).toLocaleString('tr-TR')) + ' TL</p>' +
                             '</div>';
                     }).join('');
             }

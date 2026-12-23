@@ -1738,6 +1738,71 @@
             return { ok: true, amount: amount };
         }
 
+        function roundMoney2(n) {
+            const v = Number(n);
+            if (!isFinite(v)) return 0;
+            return Math.round(v * 100) / 100;
+        }
+
+        function findSameAmountInPeriod(amount, dateStr, excludeId) {
+            const amt = roundMoney2(amount);
+            const pk = (typeof getPeriodKeyForDateStr === 'function')
+                ? getPeriodKeyForDateStr(dateStr)
+                : String(dateStr || '').slice(0, 7);
+            const list = (typeof expenses !== 'undefined' && expenses) ? expenses : [];
+            for (let i = 0; i < list.length; i++) {
+                const e = list[i];
+                if (!e) continue;
+                if (excludeId && String(e.id) === String(excludeId)) continue;
+                if (e.installmentLabel === 'Gelir') continue;
+                const eAmt = roundMoney2(e.amount);
+                if (Math.abs(eAmt - amt) > 0.009) continue;
+                const ePk = (typeof getPeriodKeyForDateStr === 'function')
+                    ? getPeriodKeyForDateStr(e.date)
+                    : String(e.date || '').slice(0, 7);
+                if (ePk !== pk) continue;
+                return e;
+            }
+            return null;
+        }
+
+        window.confirmDuplicateExpense = function(prev) {
+            return new Promise(function(resolve) {
+                const existing = document.getElementById('dupExpenseModal');
+                if (existing) existing.remove();
+                const modal = document.createElement('div');
+                modal.id = 'dupExpenseModal';
+                modal.className = 'fixed inset-0 z-[95] flex items-center justify-center bg-black/40 p-4';
+                modal.onclick = function(ev) { if (ev.target === modal) { modal.remove(); resolve(false); } };
+                const prevDate = prev && prev.date
+                    ? ((typeof formatDateTR === 'function') ? formatDateTR(prev.date) : String(prev.date).slice(0, 10))
+                    : '—';
+                const prevDesc = (prev && prev.description && prev.description !== '-') ? prev.description : (prev && prev.category ? prev.category : '—');
+                const prevAmt = (prev && prev.amount != null)
+                    ? ((typeof formatTlAmount === 'function') ? formatTlAmount(prev.amount) : Number(prev.amount).toLocaleString('tr-TR'))
+                    : '';
+                modal.innerHTML =
+                    '<div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden" onclick="event.stopPropagation()">' +
+                    '<div class="p-5 border-b border-slate-100">' +
+                    '<p class="text-lg font-black text-slate-900">Daha önce bu tutar girildi</p>' +
+                    '<p class="text-sm text-slate-500 font-semibold mt-1">Emin misiniz? Aynı tutarda başka bir kayıt bu dönemde var.</p>' +
+                    '</div>' +
+                    '<div class="p-5 space-y-2 bg-amber-50/80">' +
+                    '<p class="text-[10px] font-black text-amber-700 uppercase tracking-wider">Önceki kayıt</p>' +
+                    '<p class="text-sm font-bold text-slate-800">📅 ' + (prevDate || '—') + '</p>' +
+                    '<p class="text-sm font-medium text-slate-600">' + String(prevDesc || '—').replace(/</g, '&lt;') + '</p>' +
+                    (prevAmt ? '<p class="text-sm font-black text-rose-600">' + prevAmt + ' TL</p>' : '') +
+                    '</div>' +
+                    '<div class="p-4 flex gap-2">' +
+                    '<button type="button" id="dupCancelBtn" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Vazgeç</button>' +
+                    '<button type="button" id="dupOkBtn" class="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Yine de kaydet</button>' +
+                    '</div></div>';
+                document.body.appendChild(modal);
+                document.getElementById('dupCancelBtn').onclick = function() { modal.remove(); resolve(false); };
+                document.getElementById('dupOkBtn').onclick = function() { modal.remove(); resolve(true); };
+            });
+        };
+
         window.handleFormSubmit = async (e) => {
             e.preventDefault();
             const id = document.getElementById('editId').value;
@@ -1748,7 +1813,7 @@
                 if (amtEl) amtEl.focus();
                 return;
             }
-            const amount = amountCheck.amount;
+            const amount = roundMoney2(amountCheck.amount);
             const isRecurring = !!(document.getElementById('isRecurring') && document.getElementById('isRecurring').checked);
             let installment = parseInt(document.getElementById('installmentCount').value) || 1;
             let amountPerInstallment;
@@ -1757,12 +1822,20 @@
                 installment = Math.min(12, Math.max(1, rm));
                 amountPerInstallment = amount; // her ay aynı tutar
             } else {
-                amountPerInstallment = amount / installment;
+                amountPerInstallment = roundMoney2(amount / Math.max(1, installment));
             }
             const person = document.getElementById('person').value;
             const paymentType = document.getElementById('paymentType').value;
             const date = document.getElementById('date').value;
             const description = document.getElementById('description').value || '-';
+            // Dönem içinde aynı tutar uyarısı (yeni kayıt veya tutar değişince)
+            try {
+                const dup = findSameAmountInPeriod(amount, date, id || null);
+                if (dup) {
+                    const ok = await confirmDuplicateExpense(dup);
+                    if (!ok) return;
+                }
+            } catch (_) {}
             const category = document.getElementById('category').value;
             let vehicleSubtype = '';
             let billSubtype = '';
@@ -1956,7 +2029,6 @@
                 }
                 if (!id) {
                     setTimeout(function() {
-                        try { if (typeof showEyvahPopup === 'function') showEyvahPopup(); } catch (_) {}
                         try {
                             if (data && data.vehicleSubtype === 'Yakıt' && data.fuelKm) {
                                 addVehicleKmFromFuel(data.fuelKm);
@@ -1970,33 +2042,8 @@
             }
         };
 
-        let _eyvahTimer = null;
-        window.showEyvahPopup = function() {
-            try {
-                const ov = document.getElementById('eyvahOverlay');
-                if (!ov) {
-                    console.warn('eyvahOverlay yok');
-                    return;
-                }
-                ov.classList.remove('hidden');
-                ov.style.display = 'flex';
-                ov.setAttribute('aria-hidden', 'false');
-                if (_eyvahTimer) clearTimeout(_eyvahTimer);
-                _eyvahTimer = setTimeout(function() {
-                    ov.classList.add('hidden');
-                    ov.style.display = '';
-                    ov.setAttribute('aria-hidden', 'true');
-                }, 5000);
-                ov.onclick = function() {
-                    ov.classList.add('hidden');
-                    ov.style.display = '';
-                    ov.setAttribute('aria-hidden', 'true');
-                    if (_eyvahTimer) clearTimeout(_eyvahTimer);
-                };
-            } catch (err) {
-                console.error('showEyvahPopup', err);
-            }
-        };
+                window.showEyvahPopup = function() { /* kaldırıldı */ };
+
 
         
         window.toggleExpenseHideFromDuygu = async function(id) {

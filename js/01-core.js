@@ -1177,6 +1177,19 @@
             return { startDate, endDate, periodKey, label };
         }
 
+        /** Tutar: tam sayıysa 0 hane, küsüratlıysa en fazla 2 hane */
+        function formatTlAmount(n) {
+            const v = Number(n);
+            if (!isFinite(v)) return '0';
+            const rounded = Math.round(v * 100) / 100;
+            const isInt = Math.abs(rounded - Math.round(rounded)) < 1e-9;
+            return rounded.toLocaleString('tr-TR', {
+                minimumFractionDigits: isInt ? 0 : 2,
+                maximumFractionDigits: isInt ? 0 : 2
+            });
+        }
+        window.formatTlAmount = formatTlAmount;
+
         function getCurrentPeriod() {
             return getStatementPeriodForDate(new Date()).periodKey;
         }
