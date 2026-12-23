@@ -1772,7 +1772,9 @@
                 if (existing) existing.remove();
                 const modal = document.createElement('div');
                 modal.id = 'dupExpenseModal';
-                modal.className = 'fixed inset-0 z-[95] flex items-center justify-center bg-black/40 p-4';
+                // expenseModal z-[110] — uyarı üstte olmalı
+                modal.className = 'fixed inset-0 z-[220] flex items-center justify-center bg-black/50 p-4';
+                modal.style.zIndex = '220';
                 modal.onclick = function(ev) { if (ev.target === modal) { modal.remove(); resolve(false); } };
                 const prevDate = prev && prev.date
                     ? ((typeof formatDateTR === 'function') ? formatDateTR(prev.date) : String(prev.date).slice(0, 10))
@@ -1782,20 +1784,20 @@
                     ? ((typeof formatTlAmount === 'function') ? formatTlAmount(prev.amount) : Number(prev.amount).toLocaleString('tr-TR'))
                     : '';
                 modal.innerHTML =
-                    '<div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden" onclick="event.stopPropagation()">' +
-                    '<div class="p-5 border-b border-slate-100">' +
-                    '<p class="text-lg font-black text-slate-900">Daha önce bu tutar girildi</p>' +
-                    '<p class="text-sm text-slate-500 font-semibold mt-1">Emin misiniz? Aynı tutarda başka bir kayıt bu dönemde var.</p>' +
+                    '<div class="bg-white rounded-2xl w-full max-w-[17rem] sm:max-w-xs shadow-2xl overflow-hidden" onclick="event.stopPropagation()" style="max-width:17rem">' +
+                    '<div class="px-3.5 pt-3.5 pb-2.5">' +
+                    '<p class="text-[15px] font-black text-slate-900 leading-snug">Daha önce bu tutar girildi</p>' +
+                    '<p class="text-[11px] text-slate-500 font-semibold mt-1 leading-snug">Emin misiniz? Bu dönemde aynı tutarda kayıt var.</p>' +
                     '</div>' +
-                    '<div class="p-5 space-y-2 bg-amber-50/80">' +
-                    '<p class="text-[10px] font-black text-amber-700 uppercase tracking-wider">Önceki kayıt</p>' +
-                    '<p class="text-sm font-bold text-slate-800">📅 ' + (prevDate || '—') + '</p>' +
-                    '<p class="text-sm font-medium text-slate-600">' + String(prevDesc || '—').replace(/</g, '&lt;') + '</p>' +
-                    (prevAmt ? '<p class="text-sm font-black text-rose-600">' + prevAmt + ' TL</p>' : '') +
+                    '<div class="mx-3 mb-2 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-100 space-y-0.5">' +
+                    '<p class="text-[9px] font-black text-amber-700 uppercase tracking-wider">Önceki kayıt</p>' +
+                    '<p class="text-xs font-bold text-slate-800">📅 ' + (prevDate || '—') + '</p>' +
+                    '<p class="text-xs font-medium text-slate-600 break-words">' + String(prevDesc || '—').replace(/</g, '&lt;') + '</p>' +
+                    (prevAmt ? '<p class="text-xs font-black text-rose-600">' + prevAmt + ' TL</p>' : '') +
                     '</div>' +
-                    '<div class="p-4 flex gap-2">' +
-                    '<button type="button" id="dupCancelBtn" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Vazgeç</button>' +
-                    '<button type="button" id="dupOkBtn" class="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Yine de kaydet</button>' +
+                    '<div class="px-3 pb-3 flex gap-1.5">' +
+                    '<button type="button" id="dupCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Vazgeç</button>' +
+                    '<button type="button" id="dupOkBtn" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">Yine de kaydet</button>' +
                     '</div></div>';
                 document.body.appendChild(modal);
                 document.getElementById('dupCancelBtn').onclick = function() { modal.remove(); resolve(false); };
