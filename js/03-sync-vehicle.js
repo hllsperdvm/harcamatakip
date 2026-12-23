@@ -1784,20 +1784,20 @@
                     ? ((typeof formatTlAmount === 'function') ? formatTlAmount(prev.amount) : Number(prev.amount).toLocaleString('tr-TR'))
                     : '';
                 modal.innerHTML =
-                    '<div class="bg-white rounded-2xl w-full max-w-[17rem] sm:max-w-xs shadow-2xl overflow-hidden" onclick="event.stopPropagation()" style="max-width:17rem">' +
-                    '<div class="px-3.5 pt-3.5 pb-2.5">' +
-                    '<p class="text-[15px] font-black text-slate-900 leading-snug">Daha önce bu tutar girildi</p>' +
-                    '<p class="text-[11px] text-slate-500 font-semibold mt-1 leading-snug">Emin misiniz? Bu dönemde aynı tutarda kayıt var.</p>' +
+                    '<div class="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden" onclick="event.stopPropagation()" style="max-width:22rem">' +
+                    '<div class="px-4 pt-4 pb-3">' +
+                    '<p class="text-base font-black text-slate-900 leading-snug">Daha önce bu tutar girildi</p>' +
+                    '<p class="text-xs text-slate-500 font-semibold mt-1.5 leading-snug">Emin misiniz? Bu dönemde aynı tutarda kayıt var.</p>' +
                     '</div>' +
-                    '<div class="mx-3 mb-2 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-100 space-y-0.5">' +
-                    '<p class="text-[9px] font-black text-amber-700 uppercase tracking-wider">Önceki kayıt</p>' +
-                    '<p class="text-xs font-bold text-slate-800">📅 ' + (prevDate || '—') + '</p>' +
-                    '<p class="text-xs font-medium text-slate-600 break-words">' + String(prevDesc || '—').replace(/</g, '&lt;') + '</p>' +
-                    (prevAmt ? '<p class="text-xs font-black text-rose-600">' + prevAmt + ' TL</p>' : '') +
+                    '<div class="mx-4 mb-3 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-100 space-y-1">' +
+                    '<p class="text-[10px] font-black text-amber-700 uppercase tracking-wider">Önceki kayıt</p>' +
+                    '<p class="text-sm font-bold text-slate-800">📅 ' + (prevDate || '—') + '</p>' +
+                    '<p class="text-sm font-medium text-slate-600 break-words">' + String(prevDesc || '—').replace(/</g, '&lt;') + '</p>' +
+                    (prevAmt ? '<p class="text-sm font-black text-rose-600">' + prevAmt + ' TL</p>' : '') +
                     '</div>' +
-                    '<div class="px-3 pb-3 flex gap-1.5">' +
-                    '<button type="button" id="dupCancelBtn" class="flex-1 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Vazgeç</button>' +
-                    '<button type="button" id="dupOkBtn" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">Yine de kaydet</button>' +
+                    '<div class="px-4 pb-4 flex gap-2">' +
+                    '<button type="button" id="dupCancelBtn" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Vazgeç</button>' +
+                    '<button type="button" id="dupOkBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">Yine de kaydet</button>' +
                     '</div></div>';
                 document.body.appendChild(modal);
                 document.getElementById('dupCancelBtn').onclick = function() { modal.remove(); resolve(false); };
